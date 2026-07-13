@@ -34,7 +34,7 @@ CÓMO USARLA
      - plantilla_inscripcion.docx
      - plantilla_baja_k00.docx
      - codigos_postales.csv
-     - la carpeta "web" completa (con index.html adentro)
+     - index.html
 
 2. Ejecuta:
      python3 app_web.py
