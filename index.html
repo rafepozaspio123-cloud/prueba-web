@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Transporte Público — Generador de Documentos</title>
+<style>
+  :root {
+    --barra: #3c3489; --fondo: #f3f1fb; --superficie: #ffffff;
+    --seccion-txt: #3c3489; --acento: #4f46c9; --acento-hover: #3c3489;
+    --acento-texto: #ffffff; --borde: #d8d5ef; --borde-fuerte: #b7b1e0;
+    --texto: #241f3d; --texto-sec: #5b5875; --campo-fondo: #ffffff;
+    --tab-inactivo: #e2defa; --aviso: #8a5300; --info: #0f6e56;
+  }
+  [data-tema="oscuro"] {
+    --barra: #111318; --fondo: #1b1d22; --superficie: #22242a;
+    --seccion-txt: #5fd0c7; --acento: #5fd0c7; --acento-hover: #7ee0d8;
+    --acento-texto: #0a2622; --borde: #3a3d45; --borde-fuerte: #4a4d55;
+    --texto: #e5e7eb; --texto-sec: #9aa0ab; --campo-fondo: #2a2d34;
+    --tab-inactivo: #1b1d22; --aviso: #e0a94a; --info: #5fd0c7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    background: var(--fondo); color: var(--texto);
+    transition: background-color .2s ease, color .2s ease;
+    height: 100vh; overflow: hidden;
+  }
+  #app { display: flex; height: 100vh; }
+
+  #sidebar {
+    width: 56px; background: var(--barra); flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 0; gap: 16px; transition: background-color .2s ease;
+  }
+  #sidebar .logo {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--acento);
+    color: var(--acento-texto); display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600;
+  }
+  #sidebar .icono {
+    font-size: 19px; color: #ffffff; cursor: pointer; opacity: .65;
+    transition: opacity .15s ease;
+  }
+  #sidebar .icono:hover, #sidebar .icono.activo { opacity: 1; }
+
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  #topbar {
+    background: var(--barra); padding: 12px 20px; display: flex;
+    align-items: center; justify-content: space-between; flex-shrink: 0;
+    transition: background-color .2s ease;
+  }
+  #topbar .titulo { color: #fff; font-size: 14px; font-weight: 600; }
+  #topbar .subtitulo { color: #cec9f2; font-size: 11px; }
+  #topbar .der { display: flex; align-items: center; gap: 10px; }
+  #topbar .der span { color: #cec9f2; font-size: 11px; }
+
+  .interruptor {
+    width: 40px; height: 21px; border-radius: 11px; background: #5b638f;
+    position: relative; cursor: pointer; transition: background-color .2s ease;
+  }
+  [data-tema="oscuro"] .interruptor { background: var(--acento); }
+  .interruptor .perilla {
+    width: 15px; height: 15px; border-radius: 50%; background: #fff;
+    position: absolute; top: 3px; left: 3px; transition: left .2s ease;
+  }
+  [data-tema="oscuro"] .interruptor .perilla { left: 22px; }
+
+  #tabbar {
+    display: flex; background: var(--tab-inactivo); padding: 0 20px; gap: 4px;
+    flex-shrink: 0; transition: background-color .2s ease; overflow-x: auto;
+  }
+  #tabbar .tab {
+    padding: 9px 16px; font-size: 12px; cursor: pointer; white-space: nowrap;
+    border-radius: 8px 8px 0 0; color: var(--texto-sec);
+  }
+  #tabbar .tab.activo { background: var(--superficie); font-weight: 600; color: var(--seccion-txt); }
+
+  #contenido { flex: 1; overflow-y: auto; padding: 16px 20px; }
+
+  .tarjeta {
+    background: var(--superficie); border: 0.5px solid var(--borde); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 12px; transition: background-color .2s ease, border-color .2s ease;
+  }
+  .tarjeta h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--seccion-txt); }
+  .campos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .campo label { display: block; font-size: 11px; color: var(--texto-sec); margin-bottom: 4px; }
+  .campo input, .campo select {
+    width: 100%; padding: 7px 9px; font-size: 12px; border-radius: 6px;
+    border: 1px solid var(--borde); background: var(--campo-fondo); color: var(--texto);
+    outline: none; transition: border-color .15s ease;
+  }
+  .campo input:focus, .campo select:focus { border-color: var(--acento); }
+  .campo input:disabled { background: var(--tab-inactivo); color: var(--texto-sec); }
+
+  .aviso-caja {
+    background: transparent; border-left: 3px solid var(--aviso); padding: 6px 10px;
+    font-size: 11px; color: var(--aviso); margin-bottom: 12px; border-radius: 0 6px 6px 0;
+  }
+
+  #actionbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 20px; border-top: 0.5px solid var(--borde); flex-shrink: 0;
+    background: var(--fondo); transition: background-color .2s ease, border-color .2s ease;
+  }
+  button {
+    font-family: inherit; font-size: 12px; border-radius: 8px; padding: 9px 16px;
+    cursor: pointer; border: 1px solid var(--borde-fuerte); background: var(--superficie);
+    color: var(--texto); transition: background-color .15s ease, border-color .15s ease;
+  }
+  button:hover { border-color: var(--acento); }
+  button.principal {
+    background: var(--acento); color: var(--acento-texto); border: none; font-weight: 600;
+  }
+  button.principal:hover { background: var(--acento-hover); }
+
+  #mensaje {
+    position: fixed; bottom: 20px; right: 20px; background: var(--superficie);
+    border: 0.5px solid var(--borde); border-radius: 8px; padding: 10px 16px;
+    font-size: 12px; color: var(--texto); box-shadow: 0 2px 10px rgba(0,0,0,.15);
+    display: none; max-width: 320px;
+  }
+  #mensaje.error { border-left: 3px solid #c0392b; }
+  #mensaje.ok { border-left: 3px solid var(--info); }
+</style>
+</head>
+<body data-tema="claro">
+<div id="app">
+
+  <div id="sidebar">
+    <div class="logo">ST</div>
+    <div class="icono activo" title="Datos generales">&#128196;</div>
+    <div class="icono" title="Vehículo (próximamente)">&#128663;</div>
+    <div class="icono" title="Propietario (próximamente)">&#128100;</div>
+    <div class="icono" title="Seguros (próximamente)">&#128737;</div>
+    <div class="icono" title="Registros (próximamente)">&#128203;</div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <div>
+        <div class="titulo">Sistema de Transporte Público — Generador de Documentos</div>
+        <div class="subtitulo">Nueva interfaz web — paso 1: Datos generales</div>
+      </div>
+      <div class="der">
+        <span>Modo oscuro</span>
+        <div class="interruptor" id="interruptor"><div class="perilla"></div></div>
+      </div>
+    </div>
+
+    <div id="tabbar">
+      <div class="tab activo">1. Datos generales</div>
+      <div class="tab" style="opacity:.4;cursor:default">2. Vehículo (próximamente)</div>
+      <div class="tab" style="opacity:.4;cursor:default">3. Propietario (próximamente)</div>
+    </div>
+
+    <div id="contenido"></div>
+
+    <div id="actionbar">
+      <button id="btn-limpiar">Limpiar todo</button>
+      <button class="principal" id="btn-generar">Generar documento</button>
+    </div>
+  </div>
+</div>
+
+<div id="mensaje"></div>
+
+<script>
+let SECCIONES = [];
+let VALORES_DEFECTO = {};
+let PRORROGA_ACTIVA = true;
+
+async function cargarInicio() {
+  const r = await fetch("/api/inicio");
+  const datos = await r.json();
+  SECCIONES = datos.secciones;
+  VALORES_DEFECTO = datos.valores_por_defecto;
+  construirFormulario(datos.movimientos);
+  Object.entries(VALORES_DEFECTO).forEach(([clave, valor]) => {
+    const el = document.getElementById("campo_" + clave);
+    if (el) el.value = valor;
+  });
+}
+
+function construirFormulario(movimientos) {
+  const cont = document.getElementById("contenido");
+  cont.innerHTML = "";
+  SECCIONES.forEach(seccion => {
+    const tarjeta = document.createElement("div");
+    tarjeta.className = "tarjeta";
+    const h3 = document.createElement("h3");
+    h3.textContent = seccion.titulo;
+    tarjeta.appendChild(h3);
+
+    if (seccion.titulo === "Datos de la prórroga") {
+      const aviso = document.createElement("div");
+      aviso.className = "aviso-caja";
+      aviso.textContent = "Este campo se activa o desactiva solo según el Movimiento elegido.";
+      tarjeta.appendChild(aviso);
+    }
+
+    const grid = document.createElement("div");
+    grid.className = "campos-grid";
+    seccion.campos.forEach(campo => {
+      const wrap = document.createElement("div");
+      wrap.className = "campo";
+      const label = document.createElement("label");
+      label.textContent = campo.etiqueta;
+      wrap.appendChild(label);
+
+      let input;
+      if (campo.clave === "titulo_tramite") {
+        input = document.createElement("select");
+        movimientos.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m; opt.textContent = m;
+          input.appendChild(opt);
+        });
+        input.addEventListener("change", onMovimientoCambiado);
+      } else {
+        input = document.createElement("input");
+        input.type = "text";
+      }
+      input.id = "campo_" + campo.clave;
+      wrap.appendChild(input);
+      grid.appendChild(wrap);
+    });
+    tarjeta.appendChild(grid);
+    cont.appendChild(tarjeta);
+  });
+
+  document.getElementById("campo_titular_cp").addEventListener("input", () => autocompletarCP("titular"));
+  document.getElementById("campo_tramite_cp").addEventListener("input", () => autocompletarCP("tramite"));
+  document.getElementById("campo_concesion_clave").addEventListener("input", autocompletarClave);
+  document.getElementById("campo_concesion_fecha_otorgamiento").addEventListener("input", autocalcularVencimiento);
+
+  onMovimientoCambiado();
+}
+
+async function autocompletarCP(prefijo) {
+  const cp = document.getElementById("campo_" + prefijo + "_cp").value;
+  const r = await fetch("/api/autocompletar_cp", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({cp}),
+  });
+  const datos = await r.json();
+  if (datos.encontrado) {
+    document.getElementById("campo_" + prefijo + "_municipio").value = datos.municipio;
+    document.getElementById("campo_" + prefijo + "_estado").value = datos.estado;
+  }
+}
+
+async function autocompletarClave() {
+  const clave = document.getElementById("campo_concesion_clave").value;
+  const r = await fetch("/api/autocompletar_clave", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({clave}),
+  });
+  const datos = await r.json();
+  if (datos.encontrado) {
+    document.getElementById("campo_concesion_municipio_operacion").value = datos.municipio_operacion;
+  }
+}
+
+async function autocalcularVencimiento() {
+  const otorgamiento = document.getElementById("campo_concesion_fecha_otorgamiento").value;
+  const r = await fetch("/api/calcular_vencimiento", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({otorgamiento}),
+  });
+  const datos = await r.json();
+  if (datos.vencimiento) {
+    document.getElementById("campo_concesion_fecha_vencimiento").value = datos.vencimiento;
+  }
+}
+
+async function onMovimientoCambiado() {
+  const titulo = document.getElementById("campo_titulo_tramite").value;
+  const r = await fetch("/api/movimiento_cambiado", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({titulo_tramite: titulo}),
+  });
+  const datos = await r.json();
+  PRORROGA_ACTIVA = datos.tiene_prorroga;
+  const campoAnios = document.getElementById("campo_anios_prorrogados");
+  campoAnios.disabled = !PRORROGA_ACTIVA;
+  if (!PRORROGA_ACTIVA) campoAnios.value = "";
+
+  const campoFolio = document.getElementById("campo_folio");
+  const wrapFolio = campoFolio.closest(".campo");
+  wrapFolio.style.display = datos.vehiculo_unico ? "none" : "";
+  if (datos.vehiculo_unico) campoFolio.value = "";
+}
+
+function mostrarMensaje(texto, tipo) {
+  const el = document.getElementById("mensaje");
+  el.textContent = texto;
+  el.className = tipo;
+  el.style.display = "block";
+  setTimeout(() => { el.style.display = "none"; }, 6000);
+}
+
+document.getElementById("btn-limpiar").addEventListener("click", () => {
+  if (!confirm("¿Borrar todos los campos capturados?")) return;
+  document.querySelectorAll("#contenido input, #contenido select").forEach(el => {
+    if (el.tagName === "SELECT") el.selectedIndex = 0; else el.value = "";
+  });
+  Object.entries(VALORES_DEFECTO).forEach(([clave, valor]) => {
+    const el = document.getElementById("campo_" + clave);
+    if (el) el.value = valor;
+  });
+  onMovimientoCambiado();
+});
+
+document.getElementById("btn-generar").addEventListener("click", async () => {
+  const campos = {};
+  document.querySelectorAll("#contenido input, #contenido select").forEach(el => {
+    campos[el.id.replace("campo_", "")] = el.value;
+  });
+
+  const r = await fetch("/api/generar", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({campos, prorroga_activa: PRORROGA_ACTIVA}),
+  });
+
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({error: "Error desconocido"}));
+    mostrarMensaje("No se pudo generar: " + err.error, "error");
+    return;
+  }
+
+  const disposicion = r.headers.get("Content-Disposition") || "";
+  const match = disposicion.match(/filename="?([^"]+)"?/);
+  const nombre = match ? match[1] : "documento_generado.docx";
+
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+
+  mostrarMensaje("Documento generado: " + nombre, "ok");
+});
+
+document.getElementById("interruptor").addEventListener("click", () => {
+  const actual = document.body.dataset.tema;
+  document.body.dataset.tema = actual === "oscuro" ? "claro" : "oscuro";
+});
+
+cargarInicio();
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+NUEVA INTERFAZ WEB — PASO 1: "DATOS GENERALES" FUNCIONANDO
+================================================================
+
+QUÉ ES ESTO
+-----------
+Es el primer tramo de la migración de Tkinter a una interfaz web
+moderna. Por ahora SOLO tiene la pestaña "1. Datos generales"
+completamente funcional (los mismos campos que ya conoces: Movimiento,
+Folio y fecha, Titular, Concesión, Trámite, Prórroga). Las demás
+pestañas (Vehículo, Propietario, Seguros, Registros) se ven como
+"próximamente" — las vamos agregando en los siguientes pasos, cada una
+probada igual de a fondo que esta.
+
+Puedes generar un documento real ya mismo con estos campos y confirmar
+que se ve y funciona igual que con Tkinter.
+
+REQUISITO NUEVO: Flask
+------------------------
+A diferencia de la versión de Tkinter (que no necesitaba instalar
+nada), esta versión SÍ necesita una librería adicional. Antes de usarla
+por primera vez, abre una terminal y ejecuta:
+
+    pip install flask
+
+(Si te marca error de permisos, intenta: pip install flask --user)
+
+CÓMO USARLA
+-----------
+1. Coloca TODOS estos archivos en una misma carpeta:
+     - app_web.py
+     - logica.py
+     - plantilla.docx
+     - plantilla_sin_prorroga.docx
+     - plantilla_inscripcion.docx
+     - plantilla_baja_k00.docx
+     - codigos_postales.csv
+     - la carpeta "web" completa (con index.html adentro)
+
+2. Ejecuta:
+     python3 app_web.py
+
+3. Se va a abrir automáticamente una ventana de Chrome o Edge en "modo
+   app" (sin barra de direcciones, se ve como programa de escritorio).
+   Si no tienes Chrome ni Edge instalados, abrirá tu navegador normal
+   en una pestaña — funciona igual, solo que con la barra de
+   direcciones visible.
+
+4. Llena los campos y presiona "Generar documento" — el archivo se
+   descarga automáticamente (revisa tu carpeta de Descargas, o la
+   notificación de descarga del navegador).
+
+QUÉ YA PROBÉ DE MI LADO (antes de dártelo)
+--------------------------------------------
+- Que el servidor responde correctamente en cada botón/campo.
+- Que el autocompletado de Código Postal funciona (ej. 52164 ->
+  METEPEC (054)).
+- Que el autocompletado de Municipio de operación por Clave Concesión
+  funciona (ej. CAS0877... -> TEMOAYA (087)).
+- Que "Fecha Vencimiento" se calcula sola a partir de "Fecha
+  Otorgamiento" (+10 años).
+- Que el Movimiento elegido activa/desactiva la Prórroga
+  correctamente, y oculta el Folio largo en Inscripción/K00.
+- Que el documento final generado es IDÉNTICO en validación al que
+  genera la versión de Tkinter (mismo número de párrafos, mismos
+  datos, mismo empaquetado correcto que evita el problema de "el
+  fondo y los datos no se juntan" que tuvimos con Seguros).
+
+QUÉ FALTA (próximos pasos)
+-----------------------------
+- Pestaña de Vehículo (Inscripción/Baja)
+- Pestaña de Propietario
+- Doble confirmación de Serie/Motor/Clave Concesión
+- Campos obligatorios con aviso
+- Validación de formato (RFC, CP, año)
+- Pestañas de Seguros (Qualitas y Afirme)
+- Historial de Registros
+- Modo oscuro con transición ya está funcionando en este primer tramo,
+  pruébalo con el interruptor de la esquina superior derecha.
+
+Pruébalo con calma y dime qué tal se ve/siente, y seguimos con el
+resto pieza por pieza, igual que hemos hecho todo este tiempo.
