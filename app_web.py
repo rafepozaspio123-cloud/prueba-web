@@ -25,7 +25,7 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 import logica
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-STATIC_DIR = os.path.join(BASE_DIR, "web")
+STATIC_DIR = BASE_DIR
 PUERTO = 8765
 
 app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="")
