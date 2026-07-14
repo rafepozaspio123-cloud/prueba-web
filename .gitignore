@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .claude/
+tramites.json
+tramites_archivos/
+registro_documentos.csv

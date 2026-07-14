@@ -9,6 +9,8 @@ web (Flask). Aquí no hay tkinter ni flask, solo funciones y datos.
 import os
 import re
 import csv
+import json
+import uuid
 import zipfile
 import datetime
 import calendar
@@ -22,6 +24,10 @@ TEMPLATE_SIN_PRORROGA_PATH = os.path.join(BASE_DIR, "plantilla_sin_prorroga.docx
 CODIGOS_POSTALES_PATH = os.path.join(BASE_DIR, "codigos_postales.csv")
 REGISTRO_PATH = os.path.join(BASE_DIR, "registro_documentos.csv")
 REGISTRO_COLUMNAS = ["fecha_hora", "folio", "movimiento", "titular", "placa", "archivo"]
+
+TRAMITES_PATH = os.path.join(BASE_DIR, "tramites.json")
+TRAMITES_ARCHIVOS_DIR = os.path.join(BASE_DIR, "tramites_archivos")
+ESTADOS_TRAMITE = ["Pendiente", "En proceso", "Terminado"]
 
 
 def cargar_codigos_postales():
@@ -265,3 +271,129 @@ def cargar_registros():
         except Exception:
             pass
     return registros
+
+
+# ---------------------------------------------------------------------------
+# Control de trámites: seguimiento de estatus y archivo final por trámite.
+# Cada trámite se guarda como un objeto en tramites.json; su archivo final
+# (si ya lo subieron) vive en tramites_archivos/<id>/<nombre_archivo>.
+# ---------------------------------------------------------------------------
+
+def cargar_tramites():
+    if not os.path.exists(TRAMITES_PATH):
+        return []
+    try:
+        with open(TRAMITES_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def guardar_tramites(tramites):
+    with open(TRAMITES_PATH, "w", encoding="utf-8") as f:
+        json.dump(tramites, f, ensure_ascii=False, indent=2)
+
+
+def crear_tramite(datos):
+    ahora = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
+    estado = datos.get("estado") or "Pendiente"
+    if estado not in ESTADOS_TRAMITE:
+        estado = "Pendiente"
+    tramite = {
+        "id": uuid.uuid4().hex,
+        "folio": (datos.get("folio") or "").strip(),
+        "movimiento": (datos.get("movimiento") or "").strip(),
+        "titular": (datos.get("titular") or "").strip(),
+        "descripcion": (datos.get("descripcion") or "").strip(),
+        "estado": estado,
+        "archivo_final": None,
+        "fecha_creacion": ahora,
+        "fecha_actualizacion": ahora,
+    }
+    tramites = cargar_tramites()
+    tramites.append(tramite)
+    guardar_tramites(tramites)
+    return tramite
+
+
+def _buscar_tramite(tramites, tramite_id):
+    for t in tramites:
+        if t.get("id") == tramite_id:
+            return t
+    return None
+
+
+def actualizar_tramite(tramite_id, cambios):
+    tramites = cargar_tramites()
+    tramite = _buscar_tramite(tramites, tramite_id)
+    if not tramite:
+        return None
+    for campo in ("folio", "movimiento", "titular", "descripcion"):
+        if campo in cambios:
+            tramite[campo] = (cambios.get(campo) or "").strip()
+    if "estado" in cambios and cambios["estado"] in ESTADOS_TRAMITE:
+        tramite["estado"] = cambios["estado"]
+    tramite["fecha_actualizacion"] = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
+    guardar_tramites(tramites)
+    return tramite
+
+
+def eliminar_tramite(tramite_id):
+    tramites = cargar_tramites()
+    tramite = _buscar_tramite(tramites, tramite_id)
+    if not tramite:
+        return False
+    tramites = [t for t in tramites if t.get("id") != tramite_id]
+    guardar_tramites(tramites)
+    carpeta = os.path.join(TRAMITES_ARCHIVOS_DIR, tramite_id)
+    if os.path.isdir(carpeta):
+        for nombre in os.listdir(carpeta):
+            try:
+                os.remove(os.path.join(carpeta, nombre))
+            except OSError:
+                pass
+        try:
+            os.rmdir(carpeta)
+        except OSError:
+            pass
+    return True
+
+
+def guardar_archivo_tramite(tramite_id, nombre_archivo, contenido):
+    """Guarda el archivo final ya subido en la carpeta propia del trámite
+    y marca el trámite como Terminado."""
+    tramites = cargar_tramites()
+    tramite = _buscar_tramite(tramites, tramite_id)
+    if not tramite:
+        return None
+
+    carpeta = os.path.join(TRAMITES_ARCHIVOS_DIR, tramite_id)
+    os.makedirs(carpeta, exist_ok=True)
+
+    if tramite.get("archivo_final") and tramite["archivo_final"] != nombre_archivo:
+        anterior = os.path.join(carpeta, tramite["archivo_final"])
+        if os.path.exists(anterior):
+            try:
+                os.remove(anterior)
+            except OSError:
+                pass
+
+    with open(os.path.join(carpeta, nombre_archivo), "wb") as f:
+        f.write(contenido)
+
+    tramite["archivo_final"] = nombre_archivo
+    tramite["estado"] = "Terminado"
+    tramite["fecha_actualizacion"] = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
+    guardar_tramites(tramites)
+    return tramite
+
+
+def ruta_archivo_tramite(tramite_id):
+    tramites = cargar_tramites()
+    tramite = _buscar_tramite(tramites, tramite_id)
+    if not tramite or not tramite.get("archivo_final"):
+        return None, None
+    ruta = os.path.join(TRAMITES_ARCHIVOS_DIR, tramite_id, tramite["archivo_final"])
+    if not os.path.exists(ruta):
+        return None, None
+    return ruta, tramite["archivo_final"]

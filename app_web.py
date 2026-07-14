@@ -20,12 +20,13 @@ import threading
 import subprocess
 import webbrowser
 import datetime
+from werkzeug.utils import secure_filename
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
 import logica
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-STATIC_DIR = os.path.join(BASE_DIR, "web")
+STATIC_DIR = os.path.join(BASE_DIR, "web") if os.path.isdir(os.path.join(BASE_DIR, "web")) else BASE_DIR
 PUERTO = 8765
 
 app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="")
@@ -145,6 +146,62 @@ def api_generar():
             pass
 
     return respuesta
+
+
+@app.route("/api/tramites", methods=["GET"])
+def api_listar_tramites():
+    return jsonify({
+        "tramites": logica.cargar_tramites(),
+        "estados": logica.ESTADOS_TRAMITE,
+        "movimientos": logica.MOVIMIENTOS,
+    })
+
+
+@app.route("/api/tramites", methods=["POST"])
+def api_crear_tramite():
+    datos = request.get_json(force=True)
+    tramite = logica.crear_tramite(datos)
+    return jsonify(tramite), 201
+
+
+@app.route("/api/tramites/<tramite_id>", methods=["PUT"])
+def api_actualizar_tramite(tramite_id):
+    datos = request.get_json(force=True)
+    tramite = logica.actualizar_tramite(tramite_id, datos)
+    if not tramite:
+        return jsonify({"error": "Trámite no encontrado"}), 404
+    return jsonify(tramite)
+
+
+@app.route("/api/tramites/<tramite_id>", methods=["DELETE"])
+def api_eliminar_tramite(tramite_id):
+    if not logica.eliminar_tramite(tramite_id):
+        return jsonify({"error": "Trámite no encontrado"}), 404
+    return jsonify({"ok": True})
+
+
+@app.route("/api/tramites/<tramite_id>/archivo", methods=["POST"])
+def api_subir_archivo_tramite(tramite_id):
+    archivo = request.files.get("archivo")
+    if not archivo or not archivo.filename:
+        return jsonify({"error": "No se recibió ningún archivo"}), 400
+
+    nombre_seguro = secure_filename(archivo.filename)
+    if not nombre_seguro:
+        return jsonify({"error": "Nombre de archivo no válido"}), 400
+
+    tramite = logica.guardar_archivo_tramite(tramite_id, nombre_seguro, archivo.read())
+    if not tramite:
+        return jsonify({"error": "Trámite no encontrado"}), 404
+    return jsonify(tramite)
+
+
+@app.route("/api/tramites/<tramite_id>/archivo", methods=["GET"])
+def api_descargar_archivo_tramite(tramite_id):
+    ruta, nombre = logica.ruta_archivo_tramite(tramite_id)
+    if not ruta:
+        return jsonify({"error": "Este trámite no tiene archivo final guardado"}), 404
+    return send_file(ruta, as_attachment=True, download_name=nombre)
 
 
 def _abrir_ventana():

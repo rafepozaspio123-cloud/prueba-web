@@ -122,6 +122,41 @@
   }
   #mensaje.error { border-left: 3px solid #c0392b; }
   #mensaje.ok { border-left: 3px solid var(--info); }
+
+  #vista-tramites { display: none; flex: 1; flex-direction: column; min-width: 0; }
+  #vista-tramites #contenido-tramites { flex: 1; overflow-y: auto; padding: 16px 20px; }
+
+  .form-tramite {
+    display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 10px; align-items: end;
+  }
+  .form-tramite .campo label { display: block; font-size: 11px; color: var(--texto-sec); margin-bottom: 4px; }
+  .form-tramite .campo input, .form-tramite .campo select {
+    width: 100%; padding: 7px 9px; font-size: 12px; border-radius: 6px;
+    border: 1px solid var(--borde); background: var(--campo-fondo); color: var(--texto);
+  }
+
+  table.tabla-tramites { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.tabla-tramites th {
+    text-align: left; padding: 8px 10px; color: var(--texto-sec); font-weight: 600;
+    border-bottom: 1px solid var(--borde); white-space: nowrap;
+  }
+  table.tabla-tramites td {
+    padding: 8px 10px; border-bottom: 0.5px solid var(--borde); vertical-align: middle;
+  }
+  table.tabla-tramites select { font-size: 11px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--borde); background: var(--campo-fondo); color: var(--texto); }
+
+  .badge-estado { padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-block; }
+  .badge-estado.pendiente { background: #efe3c9; color: #8a5300; }
+  .badge-estado.en-proceso { background: #dbe4fb; color: #1d4ed8; }
+  .badge-estado.terminado { background: #d7f0e6; color: #0f6e56; }
+  [data-tema="oscuro"] .badge-estado.pendiente { background: #3a2f14; color: #e0a94a; }
+  [data-tema="oscuro"] .badge-estado.en-proceso { background: #1a2540; color: #7fa4f5; }
+  [data-tema="oscuro"] .badge-estado.terminado { background: #113a30; color: #5fd0c7; }
+
+  .archivo-celda { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .archivo-celda .nombre-archivo { font-size: 11px; color: var(--texto-sec); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .boton-chico { font-size: 11px; padding: 5px 10px; }
+  .boton-eliminar { color: #c0392b; border-color: #c0392b; }
 </style>
 </head>
 <body data-tema="claro">
@@ -129,36 +164,92 @@
 
   <div id="sidebar">
     <div class="logo">ST</div>
-    <div class="icono activo" title="Datos generales">&#128196;</div>
+    <div class="icono activo" id="icono-generador" title="Datos generales">&#128196;</div>
     <div class="icono" title="Vehículo (próximamente)">&#128663;</div>
     <div class="icono" title="Propietario (próximamente)">&#128100;</div>
     <div class="icono" title="Seguros (próximamente)">&#128737;</div>
-    <div class="icono" title="Registros (próximamente)">&#128203;</div>
+    <div class="icono" id="icono-registros" title="Control de trámites">&#128203;</div>
   </div>
 
   <div id="main">
-    <div id="topbar">
-      <div>
-        <div class="titulo">Sistema de Transporte Público — Generador de Documentos</div>
-        <div class="subtitulo">Nueva interfaz web — paso 1: Datos generales</div>
+    <div id="vista-generador" style="display:flex; flex-direction:column; flex:1; min-width:0;">
+      <div id="topbar">
+        <div>
+          <div class="titulo">Sistema de Transporte Público — Generador de Documentos</div>
+          <div class="subtitulo">Nueva interfaz web — paso 1: Datos generales</div>
+        </div>
+        <div class="der">
+          <span>Modo oscuro</span>
+          <div class="interruptor" id="interruptor"><div class="perilla"></div></div>
+        </div>
       </div>
-      <div class="der">
-        <span>Modo oscuro</span>
-        <div class="interruptor" id="interruptor"><div class="perilla"></div></div>
+
+      <div id="tabbar">
+        <div class="tab activo">1. Datos generales</div>
+        <div class="tab" style="opacity:.4;cursor:default">2. Vehículo (próximamente)</div>
+        <div class="tab" style="opacity:.4;cursor:default">3. Propietario (próximamente)</div>
+      </div>
+
+      <div id="contenido"></div>
+
+      <div id="actionbar">
+        <button id="btn-limpiar">Limpiar todo</button>
+        <button class="principal" id="btn-generar">Generar documento</button>
       </div>
     </div>
 
-    <div id="tabbar">
-      <div class="tab activo">1. Datos generales</div>
-      <div class="tab" style="opacity:.4;cursor:default">2. Vehículo (próximamente)</div>
-      <div class="tab" style="opacity:.4;cursor:default">3. Propietario (próximamente)</div>
-    </div>
+    <div id="vista-tramites">
+      <div id="topbar-tramites" style="background:var(--barra); padding:12px 20px;">
+        <div class="titulo" style="color:#fff; font-size:14px; font-weight:600;">Control de trámites</div>
+        <div class="subtitulo" style="color:#cec9f2; font-size:11px;">Estatus de cada trámite y su archivo final</div>
+      </div>
+      <div id="contenido-tramites">
+        <div class="tarjeta">
+          <h3>Nuevo trámite</h3>
+          <div class="form-tramite">
+            <div class="campo">
+              <label>Folio</label>
+              <input type="text" id="nt-folio" placeholder="ST-87162543-3">
+            </div>
+            <div class="campo">
+              <label>Movimiento</label>
+              <select id="nt-movimiento"></select>
+            </div>
+            <div class="campo">
+              <label>Titular</label>
+              <input type="text" id="nt-titular" placeholder="Nombre o Razón Social">
+            </div>
+            <div class="campo">
+              <label>Descripción / notas</label>
+              <input type="text" id="nt-descripcion" placeholder="Opcional">
+            </div>
+            <button class="principal" id="btn-agregar-tramite">Agregar trámite</button>
+          </div>
+        </div>
 
-    <div id="contenido"></div>
-
-    <div id="actionbar">
-      <button id="btn-limpiar">Limpiar todo</button>
-      <button class="principal" id="btn-generar">Generar documento</button>
+        <div class="tarjeta">
+          <h3>Trámites registrados</h3>
+          <div style="overflow-x:auto;">
+            <table class="tabla-tramites">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Movimiento</th>
+                  <th>Titular</th>
+                  <th>Estado</th>
+                  <th>Archivo final</th>
+                  <th>Actualizado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-tabla-tramites"></tbody>
+            </table>
+            <div id="tramites-vacio" style="display:none; padding:14px 4px; color:var(--texto-sec); font-size:12px;">
+              Todavía no hay trámites registrados. Agrega el primero arriba.
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -347,6 +438,200 @@ document.getElementById("interruptor").addEventListener("click", () => {
   const actual = document.body.dataset.tema;
   document.body.dataset.tema = actual === "oscuro" ? "claro" : "oscuro";
 });
+
+// ---------------------------------------------------------------------
+// Control de trámites
+// ---------------------------------------------------------------------
+
+let ESTADOS_TRAMITE = [];
+let MOVIMIENTOS_TRAMITE = [];
+
+document.getElementById("icono-registros").addEventListener("click", () => {
+  document.getElementById("icono-registros").classList.add("activo");
+  document.getElementById("icono-generador").classList.remove("activo");
+  document.getElementById("vista-generador").style.display = "none";
+  document.getElementById("vista-tramites").style.display = "flex";
+  document.getElementById("vista-tramites").style.flexDirection = "column";
+  cargarTramites();
+});
+
+document.getElementById("icono-generador").addEventListener("click", () => {
+  document.getElementById("icono-generador").classList.add("activo");
+  document.getElementById("icono-registros").classList.remove("activo");
+  document.getElementById("vista-tramites").style.display = "none";
+  document.getElementById("vista-generador").style.display = "flex";
+});
+
+function claseEstado(estado) {
+  return "badge-estado " + (estado || "").toLowerCase().replace(/\s+/g, "-");
+}
+
+async function cargarTramites() {
+  const r = await fetch("/api/tramites");
+  const datos = await r.json();
+  ESTADOS_TRAMITE = datos.estados;
+  MOVIMIENTOS_TRAMITE = datos.movimientos;
+
+  const selectMov = document.getElementById("nt-movimiento");
+  if (!selectMov.options.length) {
+    MOVIMIENTOS_TRAMITE.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m; opt.textContent = m;
+      selectMov.appendChild(opt);
+    });
+  }
+
+  renderTramites(datos.tramites);
+}
+
+function renderTramites(tramites) {
+  const cuerpo = document.getElementById("cuerpo-tabla-tramites");
+  const vacio = document.getElementById("tramites-vacio");
+  cuerpo.innerHTML = "";
+
+  if (!tramites.length) {
+    vacio.style.display = "block";
+    return;
+  }
+  vacio.style.display = "none";
+
+  tramites.slice().reverse().forEach(t => {
+    const fila = document.createElement("tr");
+
+    const tdFolio = document.createElement("td");
+    tdFolio.textContent = t.folio || "—";
+    fila.appendChild(tdFolio);
+
+    const tdMov = document.createElement("td");
+    tdMov.textContent = t.movimiento || "—";
+    fila.appendChild(tdMov);
+
+    const tdTitular = document.createElement("td");
+    tdTitular.textContent = t.titular || "—";
+    fila.appendChild(tdTitular);
+
+    const tdEstado = document.createElement("td");
+    const selectEstado = document.createElement("select");
+    ESTADOS_TRAMITE.forEach(e => {
+      const opt = document.createElement("option");
+      opt.value = e; opt.textContent = e;
+      if (e === t.estado) opt.selected = true;
+      selectEstado.appendChild(opt);
+    });
+    selectEstado.addEventListener("change", () => cambiarEstadoTramite(t.id, selectEstado.value));
+    tdEstado.appendChild(selectEstado);
+    fila.appendChild(tdEstado);
+
+    const tdArchivo = document.createElement("td");
+    const cajaArchivo = document.createElement("div");
+    cajaArchivo.className = "archivo-celda";
+
+    if (t.archivo_final) {
+      const link = document.createElement("a");
+      link.href = "/api/tramites/" + t.id + "/archivo";
+      link.textContent = "Descargar";
+      link.className = "nombre-archivo";
+      link.title = t.archivo_final;
+      cajaArchivo.appendChild(link);
+    }
+
+    const inputArchivo = document.createElement("input");
+    inputArchivo.type = "file";
+    inputArchivo.id = "archivo_" + t.id;
+    inputArchivo.style.display = "none";
+    inputArchivo.addEventListener("change", () => {
+      if (inputArchivo.files.length) subirArchivoTramite(t.id, inputArchivo.files[0]);
+    });
+
+    const btnSubir = document.createElement("button");
+    btnSubir.className = "boton-chico";
+    btnSubir.textContent = t.archivo_final ? "Reemplazar" : "Subir archivo";
+    btnSubir.addEventListener("click", () => inputArchivo.click());
+
+    cajaArchivo.appendChild(btnSubir);
+    cajaArchivo.appendChild(inputArchivo);
+    tdArchivo.appendChild(cajaArchivo);
+    fila.appendChild(tdArchivo);
+
+    const tdFecha = document.createElement("td");
+    tdFecha.textContent = t.fecha_actualizacion || "";
+    fila.appendChild(tdFecha);
+
+    const tdAcciones = document.createElement("td");
+    const btnEliminar = document.createElement("button");
+    btnEliminar.className = "boton-chico boton-eliminar";
+    btnEliminar.textContent = "Eliminar";
+    btnEliminar.addEventListener("click", () => eliminarTramite(t.id));
+    tdAcciones.appendChild(btnEliminar);
+    fila.appendChild(tdAcciones);
+
+    cuerpo.appendChild(fila);
+  });
+}
+
+document.getElementById("btn-agregar-tramite").addEventListener("click", async () => {
+  const folio = document.getElementById("nt-folio").value.trim();
+  const movimiento = document.getElementById("nt-movimiento").value;
+  const titular = document.getElementById("nt-titular").value.trim();
+  const descripcion = document.getElementById("nt-descripcion").value.trim();
+
+  if (!folio && !titular) {
+    mostrarMensaje("Captura al menos el Folio o el Titular.", "error");
+    return;
+  }
+
+  const r = await fetch("/api/tramites", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({folio, movimiento, titular, descripcion}),
+  });
+  if (!r.ok) {
+    mostrarMensaje("No se pudo agregar el trámite.", "error");
+    return;
+  }
+
+  document.getElementById("nt-folio").value = "";
+  document.getElementById("nt-titular").value = "";
+  document.getElementById("nt-descripcion").value = "";
+  mostrarMensaje("Trámite agregado.", "ok");
+  cargarTramites();
+});
+
+async function cambiarEstadoTramite(id, estado) {
+  const r = await fetch("/api/tramites/" + id, {
+    method: "PUT", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({estado}),
+  });
+  if (!r.ok) {
+    mostrarMensaje("No se pudo actualizar el estado.", "error");
+    return;
+  }
+  mostrarMensaje("Estado actualizado.", "ok");
+  cargarTramites();
+}
+
+async function subirArchivoTramite(id, archivo) {
+  const form = new FormData();
+  form.append("archivo", archivo);
+  const r = await fetch("/api/tramites/" + id + "/archivo", { method: "POST", body: form });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({error: "Error desconocido"}));
+    mostrarMensaje("No se pudo subir el archivo: " + err.error, "error");
+    return;
+  }
+  mostrarMensaje("Archivo final guardado. Trámite marcado como Terminado.", "ok");
+  cargarTramites();
+}
+
+async function eliminarTramite(id) {
+  if (!confirm("¿Eliminar este trámite y su archivo final guardado?")) return;
+  const r = await fetch("/api/tramites/" + id, { method: "DELETE" });
+  if (!r.ok) {
+    mostrarMensaje("No se pudo eliminar el trámite.", "error");
+    return;
+  }
+  mostrarMensaje("Trámite eliminado.", "ok");
+  cargarTramites();
+}
 
 cargarInicio();
 </script>
